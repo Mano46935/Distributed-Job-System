@@ -1,0 +1,60 @@
+package org.example.model;
+
+import org.springframework.cglib.core.Local;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+public class Job {
+    private int id;
+    private String name;
+    private JobStatus status;
+    private LocalDateTime createdAt;
+    private LocalDateTime finishedAt;
+    private LocalDateTime startedAt;
+    public Job() {
+        createdAt = LocalDateTime.now();
+        status = JobStatus.QUEUED;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public JobStatus getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getFinishedAt(){
+     return finishedAt;
+}
+public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt=createdAt;
+}
+public void setFinishedAt(LocalDateTime finishedAt){
+        this.finishedAt=finishedAt;
+}
+public void setId(int id){
+     this.id=id;
+}
+public void setName(String name){
+     this.name=name;
+}
+public void setStatus(JobStatus status){
+     this.status=status;
+}
+public void setStartedAt(LocalDateTime startedAt){
+        this.startedAt=startedAt;
+}
+public LocalDateTime getStartedAt(){
+        return startedAt;
+}
+}
