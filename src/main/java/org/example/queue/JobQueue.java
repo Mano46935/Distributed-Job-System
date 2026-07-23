@@ -12,8 +12,9 @@ public class JobQueue {
     BlockingQueue<Job> queue= new LinkedBlockingQueue<>();
     AtomicInteger nextId=new AtomicInteger(1);
     public void enqueue(Job j) throws InterruptedException {
+//
 //        System.out.println("Job Added");
-        j.setId(nextId.getAndIncrement());
+      
         queue.put(j);
     }
     public Job take() throws InterruptedException {

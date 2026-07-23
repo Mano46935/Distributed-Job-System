@@ -1,17 +1,24 @@
 package org.example.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import org.springframework.cglib.core.Local;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-
+@Entity
 public class Job {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
     private String name;
     private JobStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime finishedAt;
     private LocalDateTime startedAt;
+    private int retry;
     public Job() {
         createdAt = LocalDateTime.now();
         status = JobStatus.QUEUED;
@@ -35,6 +42,12 @@ public class Job {
 
     public LocalDateTime getFinishedAt(){
      return finishedAt;
+}
+public int getRetry(){
+        return retry;
+}
+public void setRetry(){
+        retry++;
 }
 public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt=createdAt;
