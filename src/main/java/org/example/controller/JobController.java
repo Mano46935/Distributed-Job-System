@@ -1,5 +1,6 @@
 package org.example.controller;
 
+import org.example.model.FailedJobs;
 import org.springframework.web.bind.annotation.*;
 import org.example.model.Job;
 import org.example.service.JobService;
@@ -28,6 +29,10 @@ public class JobController {
     @DeleteMapping("/{jobId}")
     public String deleteJob(@PathVariable int jobId) {
         return service.deleteJob(jobId);
+    }
+    @GetMapping("/failedJobs")
+    public List<FailedJobs> getDLQ(){
+        return service.getDLQ();
     }
 
 

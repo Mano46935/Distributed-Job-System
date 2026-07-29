@@ -1,16 +1,17 @@
 package org.example.worker;
 
-import java.time.Instant;
+import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
+@Component
 public class WorkerState {
-    private int workerId;
+
     private int currentJobId;
     private WorkerStatus status;
     private Instant heartbeat;
 
-    WorkerState(int workerId){
-this.workerId=workerId;
-    }
+
     void setCurrentJobId(int currentJobId){
         this.currentJobId=currentJobId;
     }
@@ -26,7 +27,7 @@ this.workerId=workerId;
     int getCurrentJobId(){
         return currentJobId;
     }
-    int getWorkerId(){
-        return workerId;
-    }
+//    int getWorkerId(){
+//        return workerId;
+//    }
 }

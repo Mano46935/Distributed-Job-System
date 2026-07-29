@@ -2,62 +2,88 @@ package org.example.worker;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import jakarta.transaction.Transactional;
+import org.example.messaging.JobPublisher;
 import org.example.model.Job;
 import org.example.model.JobStatus;
-import org.example.queue.JobQueue;
+//import org.example.queue.JobQueue;
+import org.example.repository.DeadLetterQueueRepo;
 import org.example.repository.JobRepository;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 //Place where the actual process takes place.
 @Component
 public class WorkerService {
+    AtomicInteger cnt=new AtomicInteger(1);
     ExecutorService executor= Executors.newFixedThreadPool(3);
-private JobQueue jobQueue;
+//private JobQueue jobQueue;
 private JobRepository repository;
-List<WorkerState> workerStates=new ArrayList<>();
-public WorkerService(JobQueue jobQueue, JobRepository repository){
-    this.jobQueue=jobQueue;
+private JobPublisher jobPublisher;
+//List<WorkerState> workerStates=new ArrayList<>();
+Map<String,WorkerState>workerStates=new ConcurrentHashMap<>();
+public WorkerService( JobRepository repository,JobPublisher jobPublisher){
+//    this.jobQueue=jobQueue;
     this.repository=repository;
-}public List<WorkerState> getStates(){
-    return workerStates;
+    this.jobPublisher=jobPublisher;
+}
+public Collection<WorkerState> getStates(){
+
+    return workerStates.values();
     }
     @PostConstruct
     public void startWorkers(){
-for(int i=0;i<3;i++){
-    WorkerState workerState=new WorkerState(i);
-    workerState.setStatus(WorkerStatus.IDLE);
-    workerStates.add(workerState);
-    executor.submit(new JobWorker(jobQueue,this,repository, workerState));
-}
+//for(int i=0;i<3;i++){
+//    WorkerState workerState=new WorkerState(i);
+//    workerState.setStatus(WorkerStatus.IDLE);
+//    workerStates.add(workerState);
+//    executor.submit(new JobWorker(jobQueue,this,repository, workerState));
+//}
 //        executor.submit(new JobWorker(jobQueue,this,repository));
 //        executor.submit(new JobWorker(jobQueue,this,repository));
 //        executor.submit(new JobWorker(jobQueue,this,repository));
 
     }
+    @Transactional
     public void processJob(Job job,WorkerState workerState){
-        job.setStatus(JobStatus.PROCESSING);
-        repository.save(job);
-    if(job.getName().equals("Kill")){
-        job.setName("HelloTest");
-        repository.save(job);
+        workerStates.putIfAbsent(
+                Thread.currentThread().getName(),
+                workerState
+        );
+        System.out.println("RabbitMQ Job ID = " + job.getId());
+        System.out.println("RabbitMQ Job Name = " + job.getName());
+        System.out.println("Exists = " + repository.existsById(job.getId()));
+        Job dbJob = repository.findById(job.getId())
+                .orElseThrow();//Rely on the data from the database, rather than from RabbitMq.(For getting the updated version of the job(if any)).
+   dbJob.setStatus(JobStatus.PROCESSING);
+        repository.save(dbJob);
+    if(dbJob.getName().equals("Kill")){
+        dbJob.setName("HelloTest");
+        repository.save(dbJob);
         System.out.println("Killing the thread.");
         throw new RuntimeException("Killing the thread.");
     }
         try{
-            if(job.getName().equals("Fail")){
-                if(job.getRetry()>3){
+            if(dbJob.getName().equals("Fail")){
+                if(dbJob.getRetry()>3){
+                    jobPublisher.publishdlq(dbJob);
+
                     throw new IllegalArgumentException("Failed to process the job.");
                 }
-                jobQueue.enqueue(job);
-                job.setRetry();
+//                jobQueue.enqueue(job);
+                dbJob.setRetry();
+                repository.save(dbJob);
+                jobPublisher.publish(dbJob);
+
+
                 throw new IllegalArgumentException("Retrying...."+job.getRetry());
 
 
@@ -73,9 +99,9 @@ for(int i=0;i<3;i++){
             return;
 
         }
-        job.setFinishedAt(LocalDateTime.now());
-        job.setStatus(JobStatus.COMPLETED);
-        repository.save(job);
+        dbJob.setFinishedAt(LocalDateTime.now());
+        dbJob.setStatus(JobStatus.COMPLETED);
+        repository.save(dbJob);
 
 
     }
