@@ -1,13 +1,13 @@
 package org.example.service;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.transaction.Transactional;
 import org.example.messaging.JobPublisher;
-import org.example.model.FailedJobs;
-import org.example.model.Job;
-import org.example.model.JobStatus;
+import org.example.model.*;
 //import org.example.queue.JobQueue;
 import org.example.repository.DeadLetterQueueRepo;
 import org.example.repository.JobRepository;
 //import org.example.repository.JobRepositoryBlockingQueue;
+import org.example.repository.OutboxRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,13 +16,14 @@ import java.util.List;
 public class JobService {
     private JobRepository repository;
     private DeadLetterQueueRepo DLQ;
+    private OutboxRepository outboxRepo;
 //    private JobQueue jobQueue;
 private JobPublisher jobPublisher;
-    public JobService(JobRepository repository, JobPublisher jobPublisher,DeadLetterQueueRepo DLQ)
+    public JobService(JobRepository repository, JobPublisher jobPublisher,DeadLetterQueueRepo DLQ,OutboxRepository outboxrepo)
     {
         this.repository=repository;
         this.DLQ=DLQ;
-
+        this.outboxRepo=outboxrepo;
         this.jobPublisher=jobPublisher;
     }
 
@@ -36,6 +37,17 @@ private JobPublisher jobPublisher;
     }
     public Job addJob(Job job1){
         repository.save(job1);
+        jobPublisher.publish(job1);
+try{
+    Outbox event=new Outbox();
+    event.setStatus(OutboxStatus.PUBLISHED);
+    event.setJobId(job1.getId());
+    outboxRepo.save(event);
+
+}
+catch(Exception e){
+    throw new IllegalStateException(e.getMessage());
+}
 
 //       jobQueue.enqueue(job1);
 

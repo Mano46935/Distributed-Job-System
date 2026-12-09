@@ -14,17 +14,16 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 //Place where the actual process takes place.
 @Component
 public class WorkerService {
     AtomicInteger cnt=new AtomicInteger(1);
-    ExecutorService executor= Executors.newFixedThreadPool(3);
+//    ExecutorService executor= Executors.newFixedThreadPool(3);
+    private final ScheduledExecutorService heartbeatScheduler =
+            Executors.newScheduledThreadPool(3);
 //private JobQueue jobQueue;
 private JobRepository repository;
 private JobPublisher jobPublisher;
@@ -39,25 +38,39 @@ public Collection<WorkerState> getStates(){
 
     return workerStates.values();
     }
-    @PostConstruct
-    public void startWorkers(){
-//for(int i=0;i<3;i++){
-//    WorkerState workerState=new WorkerState(i);
-//    workerState.setStatus(WorkerStatus.IDLE);
-//    workerStates.add(workerState);
-//    executor.submit(new JobWorker(jobQueue,this,repository, workerState));
-//}
-//        executor.submit(new JobWorker(jobQueue,this,repository));
-//        executor.submit(new JobWorker(jobQueue,this,repository));
-//        executor.submit(new JobWorker(jobQueue,this,repository));
+    public WorkerState getOrCreateWorkerState() {
+        String workerId = Thread.currentThread().getName();
 
+        return workerStates.computeIfAbsent(workerId, id -> {
+
+            WorkerState state = new WorkerState(id);
+
+            heartbeatScheduler.scheduleAtFixedRate(
+                    () -> state.setHeartbeat(Instant.now()),
+                    0,
+                    1,
+                    TimeUnit.SECONDS
+            );
+
+            return state;
+        });
     }
+//    @PostConstruct
+//    public void startWorkers(){
+////for(int i=0;i<3;i++){
+////    WorkerState workerState=new WorkerState(i);
+////    workerState.setStatus(WorkerStatus.IDLE);
+////    workerStates.add(workerState);
+////    executor.submit(new JobWorker(jobQueue,this,repository, workerState));
+////}
+////        executor.submit(new JobWorker(jobQueue,this,repository));
+////        executor.submit(new JobWorker(jobQueue,this,repository));
+////        executor.submit(new JobWorker(jobQueue,this,repository));
+//
+//    }
     @Transactional
     public void processJob(Job job,WorkerState workerState){
-        workerStates.putIfAbsent(
-                Thread.currentThread().getName(),
-                workerState
-        );
+
         System.out.println("RabbitMQ Job ID = " + job.getId());
         System.out.println("RabbitMQ Job Name = " + job.getName());
         System.out.println("Exists = " + repository.existsById(job.getId()));
@@ -78,21 +91,22 @@ public Collection<WorkerState> getStates(){
 
                     throw new IllegalArgumentException("Failed to process the job.");
                 }
+
+                else if(!dbJob.getDelay().isAfter(LocalDateTime.now())){
 //                jobQueue.enqueue(job);
-                dbJob.setRetry();
-                repository.save(dbJob);
-                jobPublisher.publish(dbJob);
+                    dbJob.setRetry();
+                    dbJob.setDelay();
+                    repository.save(dbJob);
+                    jobPublisher.publish(dbJob);
 
-
-                throw new IllegalArgumentException("Retrying...."+job.getRetry());
-
+                }
 
             }
 
 
             for (int i = 0; i < 15; i++) {
                 Thread.sleep(1000);
-                workerState.setHeartbeat(Instant.now());
+//                workerState.setHeartbeat(Instant.now());
             }}
         catch(Exception e){
             System.out.println(e.getMessage());
@@ -106,8 +120,8 @@ public Collection<WorkerState> getStates(){
 
     }
     @PreDestroy
-    public void shutdown(){
-        executor.shutdown();
+    public void shutdown() {
+        heartbeatScheduler.shutdown();
     }
 
 }

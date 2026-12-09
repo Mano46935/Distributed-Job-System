@@ -18,6 +18,10 @@ public class Job {
     private LocalDateTime createdAt;
     private LocalDateTime finishedAt;
     private LocalDateTime startedAt;
+    private LocalDateTime delay;
+    private int base=0;
+    private int maxDelay=100;
+    private int baseDelay=2;
     private int retry;
     public Job() {
         createdAt = LocalDateTime.now();
@@ -70,4 +74,16 @@ public void setStartedAt(LocalDateTime startedAt){
 public LocalDateTime getStartedAt(){
         return startedAt;
 }
+
+    public void setDelay() {
+
+        long delaySeconds = Math.min(
+                maxDelay,
+                (long) (baseDelay * Math.pow(2, retryCount - 1))
+        );
+
+        delay = LocalDateTime.now().plusSeconds(delaySeconds);
+    }
+    public LocalDateTime getDelay(){
+    return  delay;}
 }

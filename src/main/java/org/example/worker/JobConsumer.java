@@ -15,14 +15,15 @@ public class JobConsumer {
     private WorkerService process;
     private WorkerState workerState;
     private DeadLetterQueueRepo DLQ;
-    public JobConsumer(WorkerService process,WorkerState workerState,DeadLetterQueueRepo DLQ){
+    public JobConsumer(WorkerService process,DeadLetterQueueRepo DLQ){
         this.process=process;
-        this.workerState=workerState;
+
         this.DLQ=DLQ;
     }
     @RabbitListener(queues="jobs",concurrency = "3")
     public void receive(Job job){
-        if(job.getStatus()!= JobStatus.CANCELLED) {
+        WorkerState workerState = process.getOrCreateWorkerState();
+        if(job.getStatus()!= JobStatus.CANCELLED && job.getStatus()!=JobStatus.COMPLETED) {
             System.out.println("Job started" + job.getName());
             workerState.setCurrentJobId(job.getId());
             workerState.setStatus(WorkerStatus.WORKING);
